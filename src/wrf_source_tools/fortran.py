@@ -468,16 +468,41 @@ def extract_fortran_file(path: Path, wrf_root: Path) -> dict:
     }
 
 
-def create_fortran_index(wrf_root: Path, inventory: dict | None = None) -> dict:
+def create_fortran_index(
+    wrf_root: Path,
+    inventory: dict | None = None,
+    *,
+    source_paths: Iterable[Path] | None = None,
+    include_untracked: bool = False,
+) -> dict:
     wrf_root = wrf_root.resolve()
-    if inventory is None:
+    if inventory is not None and source_paths is not None:
+        raise ValueError("Choose an inventory or explicit source paths, not both")
+    if include_untracked and (inventory is not None or source_paths is not None):
+        raise ValueError("--include-untracked applies to a whole-tree scan, not a file selection")
+    if source_paths is not None:
+        candidates = []
+        for selected in source_paths:
+            path = (wrf_root / selected).resolve(strict=True)
+            if not path.is_relative_to(wrf_root):
+                raise ValueError(f"Selected source must be inside the WRF root: {selected}")
+            if not path.is_file() or path.suffix.lower() not in FORTRAN_SUFFIXES:
+                raise ValueError(f"Select a Fortran file, not a directory or another file type: {selected}")
+            candidates.append(path)
+        source_selection = "explicit_paths"
+    elif inventory is None:
         try:
-            tracked = run(("git", "ls-files", "--recurse-submodules"), cwd=wrf_root)
-            candidates = [wrf_root / relative for relative in tracked.splitlines() if relative]
-            source_selection = "git_tracked_recursive"
+            tracked = run(("git", "ls-files", "--recurse-submodules", "-z"), cwd=wrf_root)
         except Exception:
             candidates = [path for path in wrf_root.rglob("*") if path.is_file()]
             source_selection = "filesystem_fallback"
+        else:
+            candidates = [wrf_root / relative for relative in tracked.split("\0") if relative]
+            source_selection = "git_tracked_recursive"
+            if include_untracked:
+                untracked = run(("git", "ls-files", "--others", "--exclude-standard", "-z"), cwd=wrf_root)
+                candidates.extend(wrf_root / relative for relative in untracked.split("\0") if relative)
+                source_selection = "git_tracked_and_untracked"
     else:
         candidates = [wrf_root / record["path"] for record in inventory.get("files", [])]
         source_selection = "provided_inventory"
@@ -503,7 +528,7 @@ def create_fortran_index(wrf_root: Path, inventory: dict | None = None) -> dict:
                 "This is a lexical structural extractor, not a complete Fortran semantic parser.",
             ],
         },
-        "scope": "provided_inventory" if inventory is not None else "wrf_tree",
+        "scope": "provided_inventory" if inventory is not None else "selected_files" if source_paths is not None else "wrf_tree",
         "source_selection": source_selection,
         "file_count": len(files),
         "totals": dict(sorted(totals.items())),

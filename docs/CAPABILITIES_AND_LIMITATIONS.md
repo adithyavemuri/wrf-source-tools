@@ -12,6 +12,7 @@ responsible for scientific interpretation and implementation decisions.
 |---|---|---|
 | Source identity | Manifest JSON | Describes the checkout, not runtime behavior |
 | Fortran extraction | Index JSON | Structural subset, not full compiler semantics |
+| Development source selection | Explicit files or tracked plus untracked index | Untracked scan respects main-repository ignores; explicit paths stay inside the WRF root |
 | Procedure lookup | Fortran index JSON | Names may be duplicated or configuration-dependent |
 | Interface extraction | Arguments, declarations, INTENT | Some preprocessor alternatives remain conditional |
 | Direct callers/callees | Index and graph records | Indirect and type-bound calls may be unresolved |

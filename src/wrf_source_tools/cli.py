@@ -35,7 +35,12 @@ def _parser() -> argparse.ArgumentParser:
 
     extract = subcommands.add_parser("extract", help="Extract deterministic Fortran structure")
     extract.add_argument("--wrf", type=Path, required=True)
-    extract.add_argument("--inventory", type=Path)
+    selection = extract.add_mutually_exclusive_group()
+    selection.add_argument("--inventory", type=Path, help="JSON inventory listing selected source files")
+    selection.add_argument("--path", type=Path, action="append", dest="source_paths",
+                           help="Fortran file inside the WRF root; repeat for a focused index, including new files")
+    selection.add_argument("--include-untracked", action="store_true",
+                           help="Whole-tree scan: also include non-ignored untracked files in the main Git repository")
     extract.add_argument("--output", type=Path, required=True)
 
     graph = subcommands.add_parser("graph", help="Create a scheme-isolated direct-call graph")
@@ -77,7 +82,8 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
-    arguments = _parser().parse_args()
+    parser = _parser()
+    arguments = parser.parse_args()
     if arguments.command in {"bootstrap", "manifest"}:
         destination = arguments.output / "wrf-manifest.json" if arguments.command == "bootstrap" else arguments.output
         manifest = create_manifest(arguments.wrf, arguments.build_manifest)
@@ -103,7 +109,12 @@ def main() -> None:
         inventory_data = None
         if arguments.inventory:
             inventory_data = json.loads(arguments.inventory.read_text())
-        index = create_fortran_index(arguments.wrf, inventory_data)
+        try:
+            index = create_fortran_index(arguments.wrf, inventory_data,
+                                         source_paths=arguments.source_paths,
+                                         include_untracked=arguments.include_untracked)
+        except (ValueError, OSError) as error:
+            parser.error(str(error))
         write_json(arguments.output, index)
         print(
             f"Wrote {arguments.output} ({index['file_count']} Fortran files, "

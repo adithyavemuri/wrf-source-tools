@@ -13,7 +13,7 @@ Forecasting (WRF) source code through explicit, reproducible operations.
 Install into a local virtual environment:
 
 ```bash
-cd wrf-doc-assistant
+cd wrf-source-tools
 ./install_local.sh
 . .venv/bin/activate
 wrf-source --help
@@ -70,6 +70,35 @@ Extract the complete recognized Fortran tree:
 wrf-source extract --wrf /path/to/WRF --output generated/fortran-index.json
 ```
 
+During development, include new source files **without staging them in Git**:
+
+```bash
+wrf-source extract --wrf /path/to/WRF --include-untracked --output generated/working-index.json
+```
+
+Or inspect only the files you select (repeat `--path` for each file):
+
+```bash
+wrf-source extract --wrf /path/to/WRF \
+  --path dyn_em/module_pbl3d.F \
+  --path dyn_em/module_pbl3d_my.F \
+  --output generated/ncar-index.json
+```
+
+Paths must name existing Fortran files inside the supplied WRF root. The
+default remains tracked-only in Git. `--include-untracked` respects Git ignore
+rules in the main repository; tracked submodules are still scanned recursively.
+These are alternative selection modes, not options to combine with `--inventory`.
+
+For an NCAR-enabled checkout, a complete source-audit example produces a call
+graph and a readable report of the original taper assignments:
+
+```bash
+bash examples/standalone/run_ncar_3dpbl.sh /path/to/WRF /path/to/results/ncar-audit
+```
+
+It requires the NCAR modules to exist; it does not install or add that closure.
+
 Generate a selected direct-call graph:
 
 ```bash
@@ -124,6 +153,12 @@ See [CAPABILITIES_AND_LIMITATIONS.md](docs/CAPABILITIES_AND_LIMITATIONS.md) for
 the exact analysis boundary, [USER_GUIDE.md](docs/USER_GUIDE.md) for a plain
 language walkthrough, and [examples/README.md](examples/README.md) for the
 example layout.
+
+For NCAR/regional-MAV source accounting, see the runnable
+[offline example](examples/standalone/run_ncar_mav.sh). It extracts actual
+call arguments (including the twice-TKE conversion), a bounded SVG call
+graph and scoped assignment evidence. It does not execute WRF or certify
+physical correctness.
 
 ## Test
 

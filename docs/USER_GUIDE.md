@@ -12,6 +12,59 @@ original sources. A non-Git source directory falls back to scanning its files.
 
 It never modifies the WRF checkout.
 
+## Inspecting code while you are changing it
+
+The default Git scan deliberately excludes new, untracked files. That prevents
+accidentally indexing generated compiler output, but can hide a module you are
+currently implementing. Choose one of these explicit alternatives:
+
+```bash
+# All tracked source plus non-ignored new files in the main repository:
+wrf-source extract --wrf /path/to/WRF --include-untracked --output results/working-index.json
+
+# Only these source files, whether or not they are already tracked:
+wrf-source extract --wrf /path/to/WRF \
+  --path dyn_em/module_pbl3d.F \
+  --path dyn_em/module_pbl3d_my.F \
+  --output results/focused-index.json
+```
+
+`--path` accepts a file relative to the WRF root, or an absolute path inside
+it. Repeat it as needed. Directories, missing files, non-Fortran files and
+paths escaping the root are rejected. Duplicate files are indexed once.
+An explicit file can be selected even if ignored by Git; this is intentional.
+`--path`, `--inventory` and `--include-untracked` cannot be combined.
+
+`--include-untracked` does not search for new files inside nested submodule
+repositories; select those files explicitly with `--path` if required. Outside
+Git, the existing filesystem scan already includes all recognized source.
+None of these choices runs Git add, commits anything or writes to WRF.
+
+### NCAR three-dimensional PBL audit
+
+```bash
+bash examples/standalone/run_ncar_3dpbl.sh /path/to/NCAR-enabled-WRF /path/to/results/ncar-audit
+```
+
+This readable script selects 16 implementation files and generates:
+
+- `fortran-index.json`: source hashes, modules, procedures, interfaces and calls.
+- `ncar-3dpbl.svg`: a bounded direct-call map of the flux and mixing paths.
+- `ncar-3dpbl.json`: the graph's argument mappings, assumptions and unresolved calls.
+- `ncar-taper-evidence.md` and `.json`: the taper/length assignments with source spans.
+
+Edit the clearly marked selectors in the script for another configuration.
+The example assumes the NCAR routine names used in the published development
+branch. It does not work on a stock checkout lacking those routines, and does
+not automatically adapt renamed interfaces in another WRF version.
+
+The graph is not a time-ordered runtime trace. Unknown conditions may retain
+multiple alternatives, and the graph is bounded by the chosen entries/depth.
+For example, external LAPACK calls can remain unresolved in the index while
+being correctly linked in the compiled model. Use compiler and numerical tests
+alongside the source audit; neither the graph nor extracted equations prove
+physical consistency or accuracy.
+
 ## A simple example
 
 Run:

@@ -34,6 +34,57 @@ end module module_demo
 
 
 class FortranExtractorTests(unittest.TestCase):
+    def test_explicit_files_include_new_source_without_staging(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "new scheme.F90"
+            source.write_text(SOURCE)
+            (root / "unrelated.F90").write_text("subroutine unrelated\nend\n")
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            result = create_fortran_index(root, source_paths=[Path("new scheme.F90"), source])
+            self.assertEqual(result["source_selection"], "explicit_paths")
+            self.assertEqual([item["path"] for item in result["files"]], ["new scheme.F90"])
+
+    def test_untracked_opt_in_still_excludes_ignored_build_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "tracked.F90").write_text(SOURCE)
+            (root / "new scheme.F90").write_text(SOURCE)
+            (root / "generated.f90").write_text(SOURCE)
+            (root / ".gitignore").write_text("generated.f90\n")
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            subprocess.run(["git", "-C", str(root), "add", "tracked.F90"], check=True)
+            before = subprocess.check_output(["git", "-C", str(root), "status", "--porcelain"])
+            result = create_fortran_index(root, include_untracked=True)
+            self.assertEqual(result["source_selection"], "git_tracked_and_untracked")
+            self.assertEqual([item["path"] for item in result["files"]], ["new scheme.F90", "tracked.F90"])
+            self.assertEqual(before, subprocess.check_output(["git", "-C", str(root), "status", "--porcelain"]))
+
+    def test_explicit_file_rejects_missing_nonfortran_and_outside_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "wrf"
+            root.mkdir()
+            outside = Path(directory) / "outside.F90"
+            outside.write_text(SOURCE)
+            (root / "README.md").write_text("Not Fortran")
+            with self.assertRaises(FileNotFoundError):
+                create_fortran_index(root, source_paths=[Path("missing.F90")])
+            for path in (outside, Path("../outside.F90"), Path("README.md"), root):
+                with self.subTest(path=path), self.assertRaises(ValueError):
+                    create_fortran_index(root, source_paths=[path])
+            (root / "outside-link.F90").symlink_to(outside)
+            with self.assertRaises(ValueError):
+                create_fortran_index(root, source_paths=[Path("outside-link.F90")])
+
+    def test_source_selection_modes_cannot_silently_override_each_other(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for kwargs in ({"source_paths": [], "include_untracked": True},
+                           {"inventory": {"files": []}, "include_untracked": True},
+                           {"inventory": {"files": []}, "source_paths": []}):
+                with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                    create_fortran_index(root, **kwargs)
+
     def test_whole_tree_prefers_git_tracked_sources(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

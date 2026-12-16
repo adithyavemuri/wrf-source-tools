@@ -10,8 +10,20 @@
   scheme root, entry, variable, and configuration values.
 - `standalone/run_surface_revised_mm5.sh` demonstrates a surface-layer graph.
 - `standalone/run_cumulus_kf.sh` demonstrates a cumulus graph.
+- `bash standalone/run_ncar_3dpbl.sh /path/to/NCAR-enabled-WRF [OUTPUT]`
+  audits the NCAR flux/mixing chain and extracts its original taper/length
+  assignments. It includes new modules without requiring Git staging.
 
-Both examples run only deterministic source-analysis operations.
+All these examples run only deterministic source-analysis operations. They
+do not modify, compile or run WRF. The NCAR example requires that closure to
+already exist in the supplied source tree.
+
+For an NCAR–MAV research checkout, run
+`bash examples/standalone/run_ncar_mav.sh /path/to/WRF /path/to/NEW-evidence`.
+It traces the physical MAV source rates into the shared mass/A-to-C mapper,
+including the actual `2.*wind_se` argument, and saves assignment/source spans.
+The graph is static evidence, not proof of timestep placement, MPI correctness
+or energy conservation; compiled and real-case tests remain necessary.
 
 ## Advanced regression scripts
 
