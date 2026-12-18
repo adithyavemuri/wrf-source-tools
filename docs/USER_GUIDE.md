@@ -65,6 +65,21 @@ being correctly linked in the compiled model. Use compiler and numerical tests
 alongside the source audit; neither the graph nor extracted equations prove
 physical consistency or accuracy.
 
+## Single-layer TEB coupling audit
+
+For a TEB-enabled WRF-Research checkout:
+
+```bash
+bash examples/standalone/run_teb_coupling.sh /path/to/WRF-Research results/teb-audit
+```
+
+The focused index and two SVG/JSON call graphs show the Noah
+`surface_driver -> lsm -> TEB` route and the Noah-MP
+`surface_driver -> TEB` route, including ordered argument mappings and source
+spans. These are configuration-filtered source graphs, not runtime traces or
+proof of flux conservation. The example does not install TEB or modify WRF.
+Stock WRF lacks the selected TEB module and is rejected rather than fabricated.
+
 ## A simple example
 
 Run:
